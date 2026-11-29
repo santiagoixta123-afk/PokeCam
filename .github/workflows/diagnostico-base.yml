@@ -1,0 +1,119 @@
+name: PokeCam Inicio Base - Diagnóstico
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 15859902
+
+      - name: Instalar Android SDK 35
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extraer el proyecto Android canónico
+        run: |
+          mkdir -p source
+          unzip -q PokeCam-Codigo-Android.zip -d source
+          chmod +x source/PokeCam/gradlew
+
+      - name: Sustituir la app por actividad mínima aislada
+        run: |
+          cat > source/PokeCam/app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.sandtrux.pokecam"
+              compileSdk = 35
+              defaultConfig {
+                  applicationId = "com.sandtrux.pokecam.baseline"
+                  minSdk = 29
+                  targetSdk = 35
+                  versionCode = 101
+                  versionName = "0.1-baseline"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+          EOF
+
+          cat > source/PokeCam/app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="PokeCam Inicio Base"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:allowBackup="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > source/PokeCam/app/src/main/java/com/sandtrux/pokecam/MainActivity.kt <<'EOF'
+          package com.sandtrux.pokecam
+
+          import android.app.Activity
+          import android.graphics.Color
+          import android.os.Bundle
+          import android.view.Gravity
+          import android.widget.TextView
+
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  window.statusBarColor = Color.rgb(16, 17, 20)
+                  window.navigationBarColor = Color.rgb(16, 17, 20)
+
+                  val message = TextView(this).apply {
+                      text = "Inicio base OK\\n\\nPokeCam - diagnóstico mínimo\\n\\nEsta pantalla no inicia la cámara ni usa permisos, filtros, shaders o sensores."
+                      textSize = 20f
+                      setTextColor(Color.WHITE)
+                      gravity = Gravity.CENTER
+                      setPadding(32, 32, 32, 32)
+                      setBackgroundColor(Color.rgb(16, 17, 20))
+                  }
+                  setContentView(message)
+              }
+          }
+          EOF
+
+      - name: Compilar APK de diagnóstico
+        working-directory: source/PokeCam
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokeCam-Inicio-Base
+          path: source/PokeCam/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
