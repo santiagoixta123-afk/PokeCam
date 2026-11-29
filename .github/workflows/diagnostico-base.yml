@@ -106,6 +106,8 @@ jobs:
           }
           EOF
 
+          rm -f source/PokeCam/app/src/main/res/values/styles.xml
+
       - name: Compilar APK de diagnóstico
         working-directory: source/PokeCam
         run: ./gradlew assembleDebug --no-daemon --stacktrace
